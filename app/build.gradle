@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+    namespace 'dev.roomdial.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dev.roomdial.app'
+        minSdk 28
+        targetSdk 35
+        versionCode 11
+        versionName '0.1'
+    }
+}

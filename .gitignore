@@ -1,0 +1,55 @@
+# Android Studio and Gradle
+.gradle/
+.idea/
+*.iml
+local.properties
+**/build/
+.cxx/
+.externalNativeBuild/
+captures/
+*.apk
+*.aab
+*.apks
+*.idsig
+*.dex
+*.hprof
+
+# Signing material and private configuration
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.key
+*.pem
+key.properties
+keystore.properties
+secrets.properties
+.env
+.env.*
+!.env.example
+credentials*.json
+tokens*.json
+google-services.json
+
+# Local lyrics, cache and exports
+/lyrics/
+/cache/
+*.lrc
+*.ttml
+*.lyricsfile
+*.lyricsfile.yaml
+*.lyricsfile.yml
+*.sqlite*
+*.db
+*.har
+
+# Developer environment
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
