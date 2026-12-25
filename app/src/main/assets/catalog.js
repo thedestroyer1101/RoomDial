@@ -89,7 +89,7 @@ function localRows(song){
  return fallback;
 }
 // Optional public contact for LRCLIB. Set to your published repository URL.
-const projectURL = '';
+const projectURL = 'https://github.com/thedestroyer1101/RoomDial';
 let pendingCatalog,blockedUntil=0;
 async function catalogFetch(url,signal,method='GET'){
  const headers={};
