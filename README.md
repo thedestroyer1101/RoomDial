@@ -2,6 +2,8 @@
 
 A landscape music dashboard for a spare Android phone, a wall display, or a desktop browser. RoomDial follows your active Spotify session while the music keeps playing on your speaker. An optional microphone spectrum responds to sound in the room.
 
+RoomDial is a simplified version of [this app](https://github.com/thedestroyer1101/RoomDial-Plus) that was made hyper-specifically for my apartment. That one will probably be updated a lot more frequently than this one, so check it out if you're curious to see what changes I've made.
+
 **Version 0.1** · Android 9+ · Desktop preview · [MIT license](LICENSE)
 
 ![Standard view with Blue Hour artwork, a highlighted lyric, spectrum and playback controls](docs/standard.png)
