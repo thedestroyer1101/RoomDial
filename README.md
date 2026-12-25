@@ -101,4 +101,4 @@ The test uses simulated Spotify responses, catalog results, and folder entries. 
 
 RoomDial's original code is available under the [MIT License](LICENSE). Bundled components retain their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
-RoomDial is an independent project. Spotify, LRCLIB, and AMLL do not sponsor or endorse it. The project license grants no rights to third-party music, lyrics, artwork, or services. Review the [Spotify Developer Policy](https://developer.spotify.com/policy) and applicable provider terms before distributing an integration.
+RoomDial is an independent project. Spotify and LRCLIB do not sponsor or endorse it. The project license grants no rights to third-party music, lyrics, artwork, or services. Review the [Spotify Developer Policy](https://developer.spotify.com/policy) and applicable provider terms before distributing an integration.
