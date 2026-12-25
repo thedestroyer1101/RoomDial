@@ -1,4 +1,5 @@
 # Android Studio and Gradle
+app/release/
 .gradle/
 .idea/
 *.iml
