@@ -63,23 +63,25 @@ RoomDial uses authorization code with PKCE. Never put a client secret, password,
 
 ## Timed lyrics and queue cache
 
-Use **Import lyrics** for individual files or **Connect folder** for automatic matching. Use UTF-8 files you have permission to display, up to 256 KiB per file. Place files directly in the selected folder. Use the first artist and exact title, or the Spotify track ID for a specific recording.
+Use **Import lyrics** to load local UTF-8 files you have permission to display, up to 256 KiB per file. RoomDial matches manual imports using embedded artist/title tags (LRC `[ar:]`/`[ti:]` or YAML `metadata`) or an `Artist - Title` filename, checking the first artist and full artist list against the track title.
 
 | Format | Example filename | Display |
 | --- | --- | --- |
-| Standard or enhanced LRC | `Artist - Title.lrc` | Line sweep or word highlighting |
-| Lyricsfile YAML | `Artist - Title.lyricsfile.yaml` | Line or word timing |
+| Standard or enhanced LRC | `Artist - Title.lrc` | Line sweep or word-timed character wave |
+| Lyricsfile YAML | `Artist - Title.lyricsfile.yaml` | Line sweep or word-timed character wave |
 | TTML | `Artist - Title.ttml` | Timed paragraphs and spans |
 
-The TTML importer supports a subset of the format. Overlapping voices, translations, and relative timing may not display correctly. For exact ID matching in a connected folder, replace `Artist - Title` with the track ID.
+Line-timed lyrics use a smooth left-to-right gradient sweep; word-timed lyrics animate character by character with a subtle lift and glow. During instrumental gaps of at least 6 seconds, lyrics-only mode displays a pulsing note icon, while spectrum mode hides the lyric area to give the bars more room. The TTML importer supports a subset of the format (excluding `DOCTYPE` declarations and skipping background, translation, and romanization roles), so overlapping voices, translations, and relative timing may not display correctly.
 
-When a folder is connected, RoomDial checks the queue early, then again in the last 27 seconds when possible. A skip can trigger an immediate lookup. The cache holds up to **50 MiB** of file data plus database overhead, evicting the least recently used entries first. Clear the cache after editing a source file and switch tracks to reload. Manual imports are stored separately.
+When matching local imports, RoomDial checks YAML (`.yaml`, `.yml`, `.lyricsfile`), TTML, and LRC in that order and prefers word-timed files over line-timed ones. Manual imports are stored separately from the online cache in local storage (remove them with **Clear lyrics** and confirm). They take priority over online results, except that word-timed online lyrics can upgrade a line-timed local import.
 
-### Optional catalog checks
+### Optional online lyrics (LRCLIB)
 
-The online check reports timing availability only. It does not download lyrics. Local lyrics work without it.
+Enable **Fetch synced lyrics online from LRCLIB** (off by default) to download and display synced lyrics automatically. Local lyrics work without it.
 
-To enable this integration in your build, set `projectURL` in [catalog.js](app/src/main/assets/catalog.js) to your project's public HTTPS URL and reload or rebuild. Then enable **Check online word timing**. The URL identifies the client to [LRCLIB](https://lrclib.net/docs). If a matching word-timed record isn't listed, RoomDial checks for an [AMLL TTML](https://github.com/amll-dev/amll-ttml-db) file using the track ID. File presence alone cannot confirm word timing.
+RoomDial queries [LRCLIB](https://lrclib.net/docs) with the track title and first artist, identifying itself via the `Lrclib-Client` and `Lrclib-App-Id` headers using `projectURL` and `lrclibAppId` in [catalog.js](app/src/main/assets/catalog.js). Update those values if you fork or redistribute your own build (never put a server-side `Lrclib-Api-Key` in client code). Matches must be non-instrumental and within 2 seconds of the track duration, prioritizing matching album names. RoomDial prefers word-timed records (trying `lyricsfile` YAML before `syncedLyrics` LRC), falls back to line-timed synced lyrics, and skips unsynced tracks.
+
+When online lyrics and **Show active lyric above spectrum** are enabled, RoomDial checks the Spotify queue early (when more than 27 seconds remain) and again in the last 27 seconds when possible to preload the next track. Downloaded lyrics are stored in IndexedDB up to **50 MiB** (excluding database overhead), evicting the least recently used entries first. Tracks with no synced match are cached as unavailable for **7 days** to avoid repeated lookups. Use **Clear cache** to wipe both downloaded lyrics and cached misses.
 
 ## Development
 

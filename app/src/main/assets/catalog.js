@@ -88,53 +88,113 @@ function localRows(song){
  }
  return fallback;
 }
-// Optional public contact for LRCLIB. Set to your published repository URL.
 const projectURL = 'https://github.com/thedestroyer1101/RoomDial';
-let pendingCatalog,blockedUntil=0;
+const lrclibAppId = 'wg_Zascj9TgVAG6lBIQ2u37_NS57immqqNEXZs_Gkx8';
+let blockedUntil=0;
+function parseRetryAfter(value){
+ if(!value)return 60;
+ const seconds=Number(value);
+ if(Number.isFinite(seconds)&&seconds>=0)return seconds;
+ const dateMs=Date.parse(value);
+ if(Number.isFinite(dateMs))return Math.max(1,Math.ceil((dateMs-Date.now())/1000));
+ return 60;
+}
 async function catalogFetch(url,signal,method='GET'){
  const headers={};
  if(new URL(url).origin==='https://lrclib.net'){
   if(!projectURL)throw Error('No public project URL configured');
   headers['Lrclib-Client']='RoomDial v0.1 ('+projectURL+')';
+  if(lrclibAppId)headers['Lrclib-App-Id']=lrclibAppId;
  }
  const r=await fetch(url,{method,signal,headers,credentials:'omit',referrerPolicy:'no-referrer'});
- if(r.status===429||r.status===503)blockedUntil=Date.now()+1000*(Number(r.headers.get('Retry-After'))||60);
- if(r.status===404&&method==='HEAD')return false;
- if(!r.ok)throw Error();
- return method==='HEAD'?true:r.json();
+ if(r.status===429||r.status===503){
+  blockedUntil=Date.now()+1000*parseRetryAfter(r.headers.get('Retry-After'));
+  const err=Error('LRCLIB rate limit');
+  err.code='rate_limit';
+  throw err;
+ }
+ if(r.status===404)return null;
+ if(!r.ok)throw Error('LRCLIB HTTP '+r.status);
+ return r.json();
 }
-async function inspectCatalog(song,signal){
- const artist=song.artists?.[0]?.name;
- if(!artist||!song.name||!song.duration_ms)return 'Missing track details';
- if(Date.now()<blockedUntil)return 'Catalog rate limit · try later';
+function parseLrclibPayload(record){
+ if(!record||record.instrumental)return null;
+ let fallback=null;
+ if(typeof record.lyricsfile==='string'&&record.lyricsfile.trim()){
+  try{
+   const doc=jsyaml.load(record.lyricsfile,{schema:jsyaml.JSON_SCHEMA});
+   const rows=timedRows(doc?.lines);
+   if(rows.some(r=>r.words.length)){
+    const result={
+     id:record.id,
+     kind:wordRows(rows)?'word':'line',
+     name:(record.id??'lrclib')+'.lyricsfile.yaml',
+     text:record.lyricsfile,
+     rows
+    };
+    if(result.kind==='word')return result;
+    fallback=result;
+   }
+  }catch{}
+ }
+ if(typeof record.syncedLyrics==='string'&&record.syncedLyrics.trim()){
+  try{
+   const rows=parseLrc(record.syncedLyrics);
+   if(rows.some(r=>r.words.length)){
+    const result={
+     id:record.id,
+     kind:wordRows(rows)?'word':'line',
+     name:(record.id??'lrclib')+'.lrc',
+     text:record.syncedLyrics,
+     rows
+    };
+    if(result.kind==='word'||!fallback)return result;
+   }
+  }catch{}
+ }
+ return fallback;
+}
+async function fetchSyncedLyrics(song,signal){
+ const artist=song?.artists?.[0]?.name;
+ if(!artist||!song?.name||!song?.duration_ms)return {status:'invalid',reason:'missing track details'};
+ if(!projectURL)return {status:'error',reason:'set projectURL in catalog.js'};
+ if(Date.now()<blockedUntil)return {status:'rate_limited',reason:'LRCLIB rate limit · try later'};
  const q=new URLSearchParams({track_name:song.name,artist_name:artist});
- let result='LRCLIB unavailable';
+ let records;
  try{
-  const records=await catalogFetch('https://lrclib.net/api/v2/search?'+q,signal);
-  const matches=records.filter(r=>clean(r.trackName)===clean(song.name)&&[clean(artist),clean(artists(song))].includes(clean(r.artistName))&&Math.abs(r.duration*1000-song.duration_ms)<=2000&&!r.instrumental);
-  const score=r=>(clean(r.albumName)===clean(song.album?.name)?0:3000)+Math.abs(r.duration*1000-song.duration_ms);
-  const best=matches.filter(r=>r.hasWordSync===true).sort((a,b)=>score(a)-score(b))[0];
-  if(best)return 'LRCLIB · word timing listed · #'+best.id;
-  result=matches.some(r=>r.hasSyncedLyrics)?'LRCLIB · line timing only':'LRCLIB · no timed match';
- }catch{if(signal.aborted)throw Error()}
- const id=song.id||song.uri?.split(':').pop();
- if(!/^[a-zA-Z0-9]{22}$/.test(id))return result+' · no Spotify track ID';
- try{
-  const exists=await catalogFetch('https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/spotify-lyrics/'+id+'.ttml',signal,'HEAD');
-  return result+(exists?' · AMLL TTML found (timing unverified)':' · no AMLL file for this ID');
- }catch{return result+' · AMLL unavailable'}
-}
-function checkCatalog(song){
- pendingCatalog?.abort();pendingCatalog=null;
- const status=$('catalogStatus');
- status.textContent='';
- if(!$('catalog').checked||!$('showLyrics').checked)return;
- if(!projectURL){status.textContent='Set projectURL in catalog.js to enable online checks.';return}
- if(!live||!song||song.type==='episode'){status.textContent='Waiting for a Spotify track';return}
- const c=pendingCatalog=new AbortController();
- status.textContent='Checking timing availability…';
- const timeout=setTimeout(()=>c.abort(),18000);
- inspectCatalog(song,c.signal).then(s=>{if(c===pendingCatalog)status.textContent=s})
- .catch(()=>{if(c===pendingCatalog)status.textContent='Catalog lookup timed out'})
- .finally(()=>clearTimeout(timeout));
+  records=await catalogFetch('https://lrclib.net/api/v2/search?'+q,signal);
+ }catch(e){
+  if(e?.code==='rate_limit')return {status:'rate_limited',reason:'LRCLIB rate limit · try later'};
+  if(signal?.aborted)return {status:'aborted',reason:'cancelled'};
+  return {status:'error',reason:'LRCLIB unavailable'};
+ }
+ if(!Array.isArray(records)||!records.length)return {status:'miss',reason:'no synced match'};
+ const targetTitle=clean(song.name);
+ const targetArtists=[clean(artist),clean(artists(song))];
+ const targetAlbum=clean(song.album?.name);
+ const matches=records.filter(r=>
+  r&&!r.instrumental&&
+  Number.isFinite(r.duration)&&
+  clean(r.trackName)===targetTitle&&
+  targetArtists.includes(clean(r.artistName))&&
+  Math.abs(r.duration*1000-song.duration_ms)<=2000
+ );
+ const score=r=>(clean(r.albumName)===targetAlbum?0:3000)+Math.abs(r.duration*1000-song.duration_ms);
+ const wordMatch=matches.filter(r=>r.hasWordSync===true&&r.id!=null).sort((a,b)=>score(a)-score(b))[0];
+ const lineMatch=matches.filter(r=>r.hasWordSync!==true&&r.hasSyncedLyrics===true&&r.id!=null).sort((a,b)=>score(a)-score(b))[0];
+ const candidates=[wordMatch,lineMatch].filter(Boolean);
+ if(!candidates.length)return {status:'miss',reason:'no synced match'};
+ for(const candidate of candidates){
+  let full;
+  try{
+   full=await catalogFetch('https://lrclib.net/api/get/'+encodeURIComponent(candidate.id),signal);
+  }catch(e){
+   if(e?.code==='rate_limit')return {status:'rate_limited',reason:'LRCLIB rate limit · try later'};
+   if(signal?.aborted)return {status:'aborted',reason:'cancelled'};
+   return {status:'error',reason:'LRCLIB unavailable'};
+  }
+  const parsed=parseLrclibPayload(full);
+  if(parsed)return {status:'hit',...parsed};
+ }
+ return {status:'miss',reason:'no synced match'};
 }

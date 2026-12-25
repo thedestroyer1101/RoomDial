@@ -29,7 +29,16 @@ function marquee(){
  const extra=t.scrollWidth-w;
  if(extra>2){t.style.setProperty('--shift',-extra+'px');t.style.setProperty('--speed',Math.max(6,extra/38)+'s');t.classList.add('slide')}
 }
-document.fonts.ready.then(marquee);
+function upMarquee(){
+ const s=$('upScroll'),wrap=$('upText');
+ s.classList.remove('slide');
+ if($('up').hidden)return;
+ const cs=getComputedStyle(wrap);
+ const w=wrap.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+ const extra=s.scrollWidth-w;
+ if(extra>2){s.style.setProperty('--shift',-extra+'px');s.style.setProperty('--speed',Math.max(6,extra/38)+'s');s.classList.add('slide')}
+}
+document.fonts.ready.then(()=>{marquee();upMarquee()});
 function theme(h,s){
  accent='hsl('+h+' '+Math.min(94,s+26)+'% 72%)';
  document.documentElement.style.setProperty('--accent',accent);
@@ -64,7 +73,7 @@ function update(song,on,pos,mode,mix){
  if(on||playing!==!!on||change)wake();
  item=song;playing=!!on;base=pos||0;at=now();repeat=mode||'off';shuffle=!!mix;
  if(change||!song){
-  checkCatalog(song);warmCurrent();
+  warmCurrent();
   upcoming='';queueAsked=false;
   $('title').textContent=item?.name||'Ready to play';
   $('artist').textContent=item?artists(item):'Start Spotify on your device';
@@ -116,7 +125,7 @@ async function command(id,v){
 }
 // The microphone feeds only the local analyser. There is no playback or upload node.
 const cv=$('bars'),ctx=cv.getContext('2d'),N=80,levels=new Float32Array(N);
-function resize(){cv.width=Math.max(1,Math.floor(cv.clientWidth*Math.min(2,devicePixelRatio)));cv.height=Math.max(1,Math.floor($('sound').clientHeight*Math.min(2,devicePixelRatio)));marquee()}
+function resize(){cv.width=Math.max(1,Math.floor(cv.clientWidth*Math.min(2,devicePixelRatio)));cv.height=Math.max(1,Math.floor($('sound').clientHeight*Math.min(2,devicePixelRatio)));marquee();upMarquee()}
 window.addEventListener('resize',resize);resize();
 window.releaseMic=function(){
  if(mic)mic.getTracks().forEach(t=>t.stop());
@@ -194,16 +203,21 @@ function tick(t){
   const near=playing && left<=20000 && repeat!=='track' && $('preview').checked;
   const next=live?upcoming:tracks[1-index].name+' · '+artists(tracks[1-index]);
   const show=!!(near&&next);
-  const panel=$('up');
-  if(show && $('upText').textContent!==next)$('upText').textContent=next;
-  // Measure only on entry. Keep the animation running across playback polls.
+  const panel=$('up'),upScroll=$('upScroll');
+  const textChanged=show&&upScroll.textContent!==next;
+  if(textChanged)upScroll.textContent=next;
+  // Measure only on entry or text change. Keep the animation running across playback polls.
   if(show && panel.hidden){
    const box=$('credits').getBoundingClientRect();
    panel.style.setProperty('--entry',(innerWidth-box.left-box.width*.52+1)+'px');
    panel.hidden=false;
-  }else if(!show && !panel.hidden)panel.hidden=true;
-  $('device').hidden=!live||!!mic||!item||!!currentCue;
+   upMarquee();
+  }else if(show && textChanged)upMarquee();
+  else if(!show && !panel.hidden){panel.hidden=true;upScroll.classList.remove('slide')}
+  $('device').hidden=!live||!!mic||!item||lyricRows.length>0;
   spectrum(t);
+ }else if(playing&&lyricRows.length){
+  renderLyrics(position());
  }
  scheduleFrame();
 }
@@ -284,7 +298,7 @@ async function poll(){
   setStatus(p?.item?'Spotify · '+(p.device?.name||'Active device'):'Start Spotify playback on your phone or speaker.');
   let remaining=(item?.duration_ms||0)-position();
   delay=playing?Math.min(6500,Math.max(1800,remaining+500)):item?14000:22000;
-  const preload=libraryEnabled() && $('showLyrics').checked;
+  const preload=onlineLyricsEnabled();
   const early=preload && !askedEarly && remaining>27000;
   if(item&&playing&&(early||remaining<=27000)&&repeat!=='track'&&($('preview').checked||preload)&&!queueAsked){
    if(early)askedEarly=true;else queueAsked=true;
